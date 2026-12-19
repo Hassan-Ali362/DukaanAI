@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f5">
+  <title>DukaanAI | Business overview</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="/" aria-label="DukaanAI home">
+        <span class="brand-mark" aria-hidden="true">د</span>
+        <span><strong>DukaanAI</strong><small>SHOP MANAGEMENT</small></span>
+      </a>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+        <button class="nav-item" data-view="inventory"><span>▤</span> Inventory</button>
+        <button class="nav-item" data-view="transactions"><span>↔</span> Transactions</button>
+        <button class="nav-item" data-view="audit"><span>◷</span> Audit history</button>
+        <button class="nav-item" data-view="customers"><span>♧</span> Customers</button>
+        <button class="nav-item" data-view="suppliers"><span>⇄</span> Suppliers</button>
+        <button class="nav-item" data-view="conversations"><span>◌</span> WhatsApp log</button>
+        <button class="nav-item" data-view="reports"><span>▥</span> Reports</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection-dot" id="serviceStatus"><i></i><span>Checking services</span></div>
+        <p>WhatsApp stays the main way to manage your shop.</p>
+        <button id="signOut" class="signout">Lock dashboard</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="crumb"><span>Rehmat General Store</span><b>/</b><strong id="pageTitle">Overview</strong></div>
+        <div class="top-actions">
+          <span class="date-chip" id="todayDate"></span>
+          <label class="language-control" for="preferredLanguage"><span>Reply language</span><select id="preferredLanguage"><option value="auto">Automatic</option><option value="ur-Latn">Roman Urdu</option><option value="ur">Urdu</option><option value="pa">Punjabi</option><option value="ps">Pashto</option><option value="sd">Sindhi</option><option value="skr">Saraiki</option><option value="bal">Balochi</option><option value="hi">Hindi</option><option value="en">English</option></select></label>
+          <button class="icon-button" id="refreshButton" aria-label="Refresh business data" title="Refresh">↻</button>
+          <div class="avatar" aria-label="Business owner">RG</div>
+        </div>
+      </header>
+
+      <div class="page-wrap">
+        <section class="view active" id="view-overview">
+          <div class="welcome-row">
+            <div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Assalam-o-alaikum</h1><p class="subhead">Here’s how your shop is doing today.</p></div>
+            <button class="primary-button" data-open-view="inventory">＋ Add a product</button>
+          </div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-head"><span>Sales today</span><i class="metric-icon mint">↗</i></div><strong id="salesToday">—</strong><small>Recorded transactions</small></article>
+            <article class="metric-card"><div class="metric-head"><span>Gross profit</span><i class="metric-icon blue">◈</i></div><strong id="grossProfit">—</strong><small id="profitNote">After known product costs</small></article>
+            <article class="metric-card"><div class="metric-head"><span>Expenses</span><i class="metric-icon amber">↘</i></div><strong id="expensesToday">—</strong><small>Today</small></article>
+            <article class="metric-card"><div class="metric-head"><span>Customer dues</span><i class="metric-icon violet">♧</i></div><strong id="customerDues">—</strong><small>Outstanding balance</small></article>
+          </div>
+
+          <div class="content-grid">
+            <section class="panel low-stock-panel">
+              <div class="panel-heading"><div><p class="eyebrow">NEEDS ATTENTION</p><h2>Low stock</h2></div><button class="text-button" data-open-view="inventory">See inventory <span>→</span></button></div>
+              <div class="table-wrap"><table><thead><tr><th>Product</th><th>Available</th><th>Minimum</th><th>Status</th></tr></thead><tbody id="lowStockRows"></tbody></table></div>
+              <div class="empty-state hidden" id="lowStockEmpty"><span class="empty-icon">✓</span><p>All set for now</p><small>No products are below their minimum stock.</small></div>
+            </section>
+            <section class="panel assistant-panel">
+              <div class="panel-heading"><div><p class="eyebrow">DEVELOPMENT DEMO</p><h2>Try a message</h2></div><span class="demo-pill">SIMULATOR</span></div>
+              <p class="panel-copy">Send a sample text or simulated voice transcript through the same processing queue.</p>
+              <form id="demoMessageForm">
+                <label for="demoText">What would you say to your assistant?</label>
+                <textarea id="demoText" rows="3" required placeholder="Aaj 10 kilo cheeni 180 rupay kilo ke hisaab se bechi hai."></textarea>
+                <div class="demo-form-row"><label class="select-label" for="demoType">Message type<select id="demoType"><option value="audio">Voice transcript</option><option value="text">Text message</option></select></label><button class="primary-button" type="submit"><span>↗</span> Send to demo</button></div>
+              </form>
+              <div id="demoNotice" class="notice hidden" role="status" aria-live="polite"></div>
+              <div class="example-caption">EXAMPLE VOICE MESSAGE</div>
+              <button class="example-message" type="button" data-example="Aaj 10 kilo cheeni 180 rupay kilo ke hisaab se bechi hai."><span class="play-mark">▶</span><span>“Aaj 10 kilo cheeni 180 rupay kilo ke hisaab se bechi hai.”</span></button>
+            </section>
+          </div>
+
+          <section class="panel preference-panel"><div><p class="eyebrow">BUSINESS RULES</p><h2>Business preferences</h2><p>Set the reply language, default sale type and stock behavior.</p></div><div class="preference-controls"><label class="select-label" for="defaultPaymentType">Default sale<select id="defaultPaymentType"><option value="cash">Cash sale</option><option value="credit">Credit sale</option></select></label><label class="toggle-label"><input id="allowNegativeStock" type="checkbox"><span class="toggle-track" aria-hidden="true"></span><span>Allow negative stock</span></label></div></section>
+
+          <section class="panel health-panel"><div class="panel-heading"><div><p class="eyebrow">CONNECTIVITY</p><h2>Integration health</h2></div><button class="text-button" id="refreshHealth">Refresh</button></div><div class="integration-grid" id="integrationGrid" role="status" aria-live="polite"></div></section>
+
+          <section class="panel recent-panel">
+            <div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent transactions</h2></div><button class="text-button" data-open-view="transactions">View all <span>→</span></button></div>
+            <div class="table-wrap"><table><thead><tr><th>Type</th><th>Account</th><th>Date</th><th>Status</th><th class="align-right">Amount</th></tr></thead><tbody id="recentRows"></tbody></table></div>
+            <div class="empty-state hidden" id="recentEmpty"><span class="empty-icon">↗</span><p>No transactions yet</p><small>Your business activity will appear here.</small></div>
+          </section>
+          <p class="privacy-note"><span>▣</span> Your dashboard is optional. Daily shop work can stay in WhatsApp.</p>
+        </section>
+
+        <section class="view" id="view-inventory">
+          <div class="welcome-row"><div><p class="eyebrow">PRODUCT CATALOGUE</p><h1>Inventory</h1><p class="subhead">Track stock, prices and low-stock levels.</p></div><button class="primary-button" id="showProductForm">＋ Add product</button></div>
+          <form id="productForm" class="panel product-form hidden">
+            <div class="form-top"><div><p class="eyebrow">NEW ITEM</p><h2>Add a product</h2></div><button class="icon-button" type="button" id="hideProductForm" aria-label="Close">×</button></div>
+            <div class="form-grid"><label>Product name<input name="name" required maxlength="120" placeholder="e.g. Cheeni"></label><label>Stock unit<select name="unit"><option value="kg">Kilogram</option><option value="g">Gram</option><option value="l">Liter</option><option value="ml">Milliliter</option><option value="piece">Piece</option><option value="packet">Packet</option><option value="carton">Carton</option></select></label><label>Sale price per unit (PKR)<input name="sellPrice" type="number" min="0.01" step="0.01" placeholder="180.00"></label><label>Cost per unit (PKR)<input name="costPrice" type="number" min="0.01" step="0.01" placeholder="150.00"></label><label>Minimum stock alert<input name="minimumStock" type="number" min="0" step="0.001" value="0"></label><label>Other names<input name="aliases" placeholder="sugar, chini"></label></div>
+            <div class="form-actions"><button class="quiet-button" type="button" id="cancelProduct">Cancel</button><button class="primary-button" type="submit">Save product</button></div><div id="productNotice" class="notice hidden" role="status"></div>
+          </form>
+          <section class="panel"><div class="panel-heading"><div><p class="eyebrow">CURRENT STOCK</p><h2>All products</h2></div><span id="productCount" class="count-pill">—</span></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Aliases</th><th>Stock</th><th>Min. stock</th><th>Sale price</th><th>Cost</th><th>State</th></tr></thead><tbody id="productRows"></tbody></table></div><div class="empty-state hidden" id="productsEmpty"><span class="empty-icon">▤</span><p>No products in your catalog</p><small>Add a product to start recording stock and sales.</small></div></section>
+        </section>
+
+        <section class="view" id="view-transactions">
+          <div class="welcome-row"><div><p class="eyebrow">AUDITABLE BUSINESS RECORDS</p><h1>Transactions</h1><p class="subhead">Sales, purchases, payments and expenses.</p></div></div>
+          <section class="panel"><div class="panel-heading"><div><p class="eyebrow">HISTORY</p><h2>All recent transactions</h2></div></div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Account</th><th>Date</th><th>Status</th><th class="align-right">Amount</th><th></th></tr></thead><tbody id="transactionRows"></tbody></table></div><div class="empty-state hidden" id="transactionsEmpty"><p>No transactions yet</p></div></section>
+        </section>
+
+        <section class="view" id="view-audit"><div class="welcome-row"><div><p class="eyebrow">IMMUTABLE HISTORY</p><h1>Audit history</h1><p class="subhead">Recent actions and transaction corrections.</p></div></div><section class="panel"><div class="table-wrap"><table><thead><tr><th>Date</th><th>Actor</th><th>Action</th><th>Record</th><th>Details</th></tr></thead><tbody id="auditRows"></tbody></table></div><div class="empty-state hidden" id="auditEmpty"><p>No audit entries yet</p></div></section></section>
+
+        <section class="view" id="view-customers"><div class="welcome-row"><div><p class="eyebrow">CREDIT ACCOUNTS</p><h1>Customers</h1><p class="subhead">See customer names and outstanding balances.</p></div></div><section class="panel"><div class="panel-heading"><div><p class="eyebrow">ACCOUNT LEDGER</p><h2>Customer dues</h2></div></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th class="align-right">Outstanding</th></tr></thead><tbody id="customerRows"></tbody></table></div><div class="empty-state hidden" id="customersEmpty"><p>No customer accounts yet</p></div></section></section>
+        <section class="view" id="view-suppliers"><div class="welcome-row"><div><p class="eyebrow">SUPPLIER ACCOUNTS</p><h1>Suppliers</h1><p class="subhead">Track supplier balances and payments.</p></div></div><section class="panel"><div class="panel-heading"><div><p class="eyebrow">ACCOUNT LEDGER</p><h2>Supplier dues</h2></div></div><div class="table-wrap"><table><thead><tr><th>Supplier</th><th class="align-right">Outstanding</th></tr></thead><tbody id="supplierRows"></tbody></table></div><div class="empty-state hidden" id="suppliersEmpty"><p>No supplier accounts yet</p></div></section></section>
+        <section class="view" id="view-conversations"><div class="welcome-row"><div><p class="eyebrow">PRIVATE SUPPORT LOG</p><h1>WhatsApp log</h1><p class="subhead">Recent messages for this business. Phone numbers are hidden.</p></div></div><section class="panel"><div class="panel-heading"><div><p class="eyebrow">LAST 30 MESSAGES PER CHAT</p><h2>Conversations</h2></div></div><div id="conversationList" class="conversation-list"></div><div class="empty-state hidden" id="conversationsEmpty"><p>No WhatsApp messages yet</p></div></section></section>
+        <section class="view" id="view-reports"><div class="welcome-row"><div><p class="eyebrow">REAL RECORDS</p><h1>Business reports</h1><p class="subhead">Revenue, costs, expenses, balances and profit.</p></div><label class="select-label report-select">Period<select id="reportPeriod"><option value="today">Today</option><option value="week">This week</option><option value="month">This month</option><option value="all">All time</option></select></label></div><section class="panel"><div class="report-grid" id="reportGrid"></div><p class="report-footnote" id="reportFootnote"></p></section></section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="loginDialog" class="login-dialog">
+    <form method="dialog" id="loginForm" class="login-card">
+      <span class="brand-mark large" aria-hidden="true">د</span>
+      <p class="eyebrow">PRIVATE BUSINESS DASHBOARD</p><h1>Welcome back</h1><p>Enter the dashboard access token configured by your administrator.</p>
+      <label for="apiToken">Access token</label><input id="apiToken" type="password" autocomplete="current-password" required>
+      <div id="loginError" class="login-error hidden" role="alert"></div><button class="primary-button full-width" id="loginButton" type="submit">Unlock dashboard</button>
+      <small>WhatsApp remains the primary way to manage your shop.</small>
+    </form>
+  </dialog>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>

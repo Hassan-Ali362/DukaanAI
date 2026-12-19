@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dukaanai
+      POSTGRES_USER: dukaan
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dukaan-local-only}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dukaan -d dukaanai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://dukaan:${POSTGRES_PASSWORD:-dukaan-local-only}@postgres:5432/dukaanai
+      PORT: 8080
+    command: ["sh", "-c", "npm run migrate && if [ \"$$APP_MODE\" = \"demo\" ]; then npm run seed; fi && npm start"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
