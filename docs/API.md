@@ -6,10 +6,10 @@ Base URL is the app origin. JSON is UTF-8. Business API routes require `Authoriz
 
 | Method and path | Purpose |
 |---|---|
-| `GET /healthz` | Database and WhatsApp provider readiness. |
+| `GET /healthz` | Up/down status. Database and provider details only with a dashboard token. |
 | `GET /webhook?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...` | Meta webhook verification. |
 | `POST /webhook` | Meta webhook; checks `X-Hub-Signature-256` using the raw body. In mock mode, send `X-Demo-Webhook-Token`. Enqueues supported inbound messages and processes delivery statuses. |
-| `GET /api-docs` | Markdown copy of this API document. |
+| `GET /api-docs` | Markdown copy of this API document (requires a dashboard token). |
 
 Webhook success means the message was durably accepted into the queue; business processing and outbound replies happen asynchronously. Duplicate provider message IDs are acknowledged without reprocessing.
 

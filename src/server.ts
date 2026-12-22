@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { config } from './config.ts';
 import { dashboardCanWrite,dashboardRoleFromToken } from './auth.ts';
 import { dashboardOperationSchema } from './dashboard.ts';
+import { securityHeaders,createRateLimiter,decodePathSegment,isJsonContentType } from './security.ts';
 import { normalizeLanguage } from './language.ts';
 import { initDb,db,closeDb,databaseReady } from './db.ts';
 import { executeIntent,generateReport,reverseTransaction } from './business.ts';
@@ -16,7 +17,10 @@ import { createSpeechProvider,createWhatsAppProvider } from './providers.ts';
 import { intents } from './types.ts';
 
 const webRoot=resolve('dist/client');
-const windowHits=new Map<string,{count:number;until:number}>();
+const publicLimiter=createRateLimiter(120,60_000);
+const apiLimiter=createRateLimiter(100,60_000);
+// Brute-force protection: 10 rejected tokens per minute per client.
+const authFailureLimiter=createRateLimiter(10,60_000);
 const waProvider=createWhatsAppProvider();
 const speechProvider=createSpeechProvider();
 
@@ -43,11 +47,13 @@ function json(res:any,status:number,value:unknown):void{
 function equals(provided:string|undefined,expected:string):boolean{
   if(!provided||!expected)return false;const a=Buffer.from(provided,'utf8');const b=Buffer.from(expected,'utf8');return a.length===b.length&&timingSafeEqual(a,b);
 }
-function limited(req:any,kind:'public'|'admin'):boolean{
-  const ip=req.socket.remoteAddress??'unknown'; const key=`${kind}:${ip}`; const now=Date.now();
-  const prior=windowHits.get(key);
-  if(!prior||prior.until<now){windowHits.set(key,{count:1,until:now+60_000});return false;}
-  prior.count+=1; return prior.count>(kind==='public'?120:100);
+function clientKey(req:any):string{return req.socket.remoteAddress??'unknown';}
+function tooMany(res:any,retryAfter:number):void{res.setHeader('Retry-After',String(retryAfter));json(res,429,{error:'Too many requests.'});}
+/** Returns true (and answers 429) when the client is over the limit. */
+function limited(req:any,res:any,limiter:ReturnType<typeof createRateLimiter>):boolean{
+  const key=clientKey(req);const retryAfter=limiter.blockedFor(key);
+  if(retryAfter){tooMany(res,retryAfter);return true;}
+  limiter.record(key);return false;
 }
 async function readBody(req:any,max=1_000_000):Promise<Buffer>{
   const chunks:Buffer[]=[];let size=0;
@@ -67,18 +73,10 @@ function safeFailure(error:unknown):{status:number;message:string}{
 }
 
 function apiHeaders(res:any):void{
-  res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('X-Frame-Options','DENY');
-  res.setHeader('Referrer-Policy','no-referrer');
-  res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'");
+  for(const [name,value] of Object.entries(securityHeaders))res.setHeader(name,value);
 }
 
 async function serveStatic(path:string,res:any):Promise<void>{
-  if(path==='/api-docs'){
-    try{const file=await readFile(resolve('docs/API.md'));res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8','Cache-Control':'no-store'});res.end(file);}catch{json(res,404,{error:'Not found.'});}
-    return;
-  }
   let relative:string;
   try{relative=decodeURIComponent(path).replace(/^[/\\]+/,'');}catch{json(res,400,{error:'Invalid path.'});return;}
   const requested=resolve(webRoot,relative||'index.html');
@@ -115,14 +113,17 @@ async function handle(req:any,res:any):Promise<void>{
   const url=new URL(req.url??'/',`http://${req.headers.host??'localhost'}`);const path=url.pathname;
   try{
     if(req.method==='GET'&&path==='/healthz'){
-      const ready=await databaseReady();const wa=await waProvider.health();json(res,ready?200:503,{status:ready?'ok':'degraded',database:ready?'ready':'unavailable',whatsapp:wa,appMode:config.APP_MODE});return;
+      // Public callers only learn up/down; integration details need a dashboard token.
+      const ready=await databaseReady();const status=ready?'ok':'degraded';
+      if(!authorizationRole(req)){json(res,ready?200:503,{status});return;}
+      const wa=await waProvider.health();json(res,ready?200:503,{status,database:ready?'ready':'unavailable',whatsapp:wa,appMode:config.APP_MODE});return;
     }
     if(req.method==='GET'&&path==='/webhook'){
       const challenge=verifyWebhookToken(url.searchParams.get('hub.mode'),url.searchParams.get('hub.verify_token'),url.searchParams.get('hub.challenge'));
       if(!challenge){res.writeHead(403);res.end('Forbidden');return;}res.writeHead(200,{'Content-Type':'text/plain'});res.end(challenge);return;
     }
     if(req.method==='POST'&&path==='/webhook'){
-      if(limited(req,'public')){json(res,429,{error:'Too many requests.'});return;}
+      if(limited(req,res,publicLimiter))return;
       const raw=await readBody(req,2_000_000);
       if(config.WHATSAPP_PROVIDER==='meta-cloud-api'&&!verifyMetaSignature(raw,req.headers['x-hub-signature-256'])){json(res,401,{error:'Invalid webhook signature.'});return;}
       if(config.WHATSAPP_PROVIDER==='mock'&&!equals(req.headers['x-demo-webhook-token'],config.WHATSAPP_VERIFY_TOKEN)){json(res,401,{error:'Invalid demo webhook token.'});return;}
@@ -135,12 +136,16 @@ async function handle(req:any,res:any):Promise<void>{
       }
       json(res,200,{received:incomingCount});return;
     }
-    if(req.method==='GET'&&(path==='/api-docs'||!path.startsWith('/api/'))){await serveStatic(path,res);return;}
-    if(!path.startsWith('/api/')){json(res,404,{error:'Not found.'});return;}
-    if(limited(req,'admin')){json(res,429,{error:'Too many requests.'});return;}
+    const isApi=path.startsWith('/api/')||path==='/api-docs';
+    if(req.method==='GET'&&!isApi){await serveStatic(path,res);return;}
+    if(!isApi){json(res,404,{error:'Not found.'});return;}
+    if(limited(req,res,apiLimiter))return;
+    const lockedFor=authFailureLimiter.blockedFor(clientKey(req));
+    if(lockedFor){tooMany(res,lockedFor);return;}
     const role=authorizationRole(req);
-    if(!role){json(res,401,{error:'Authentication required.'});return;}
+    if(!role){authFailureLimiter.record(clientKey(req));json(res,401,{error:'Authentication required.'});return;}
     if(!dashboardCanWrite(role)&&req.method!=='GET'){json(res,403,{error:'This dashboard token has read-only access.'});return;}
+    if((req.method==='POST'||req.method==='PATCH')&&!isJsonContentType(req.headers['content-type'])){json(res,415,{error:'Content-Type must be application/json.'});return;}
     const businessId=config.ADMIN_BUSINESS_ID;
 
     if(req.method==='GET'&&path==='/api/session'){json(res,200,{role,businessId});return;}
@@ -169,7 +174,7 @@ async function handle(req:any,res:any):Promise<void>{
     const productUpdateMatch=path.match(/^\/api\/products\/([^/]+)$/);
     if(req.method==='PATCH'&&productUpdateMatch){
       const value=productPatch.parse(safeParse(await readBody(req)));
-      const target=await db().query<{name:string}>('SELECT name FROM products WHERE business_id=$1 AND id=$2 AND active=true',[businessId,decodeURIComponent(productUpdateMatch[1]!)]);
+      const target=await db().query<{name:string}>('SELECT name FROM products WHERE business_id=$1 AND id=$2 AND active=true',[businessId,decodePathSegment(productUpdateMatch[1]!)]);
       if(!target.rows[0]){json(res,404,{error:'Product not found.'});return;}
       const intent=validateIntent({intent:'UPDATE_PRODUCT',language:'en',productName:target.rows[0].name,unitPrice:value.sellPrice,costPrice:value.costPrice,minimumStock:value.minimumStock,aliases:value.aliases,confidence:1,missingFields:[],requiresConfirmation:false});
       const result=await executeIntent(intent,businessId,req.headers['idempotency-key']??randomUUID(),'dashboard');json(res,200,result);return;
@@ -196,7 +201,7 @@ async function handle(req:any,res:any):Promise<void>{
       json(res,201,result);return;
     }
     const reverseMatch=path.match(/^\/api\/transactions\/([^/]+)\/reverse$/);
-    if(req.method==='POST'&&reverseMatch){const body=reverseRequest.parse(safeParse(await readBody(req)));json(res,200,await reverseTransaction(businessId,decodeURIComponent(reverseMatch[1]!),body.reason));return;}
+    if(req.method==='POST'&&reverseMatch){const body=reverseRequest.parse(safeParse(await readBody(req)));json(res,200,await reverseTransaction(businessId,decodePathSegment(reverseMatch[1]!),body.reason));return;}
     if(req.method==='GET'&&path==='/api/audit'){
       const result=await db().query('SELECT id,actor_type,action,entity_type,entity_id,details,created_at FROM audit_logs WHERE business_id=$1 ORDER BY created_at DESC LIMIT 100',[businessId]);json(res,200,result.rows);return;
     }
@@ -264,7 +269,7 @@ async function handle(req:any,res:any):Promise<void>{
       }
       return;
     }
-    if(req.method==='GET'&&path==='/api/docs'){
+    if(req.method==='GET'&&(path==='/api/docs'||path==='/api-docs')){
       const markdown=await readFile(resolve('docs/API.md'),'utf8');res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8'});res.end(markdown);return;
     }
     json(res,404,{error:'Not found.'});
