@@ -52,7 +52,9 @@ if (config.APP_MODE === 'live' && config.NODE_ENV !== 'production') {
 if (config.APP_MODE === 'live' && config.ADMIN_BUSINESS_ID === 'demo-shop') {
   throw new Error('Set ADMIN_BUSINESS_ID to a unique live business identifier.');
 }
-if (config.NODE_ENV === 'production') {
+// A hosted class/portfolio demo must opt in explicitly; otherwise production still refuses demo mode.
+const publicDemo = config.APP_MODE === 'demo' && process.env.ALLOW_PUBLIC_DEMO === 'true';
+if (config.NODE_ENV === 'production' && !publicDemo) {
   if (config.APP_MODE !== 'live') throw new Error('Production cannot use demo mode.');
   if ([config.ADMIN_API_TOKEN, config.WHATSAPP_VERIFY_TOKEN, config.WHATSAPP_APP_SECRET,
     config.WHATSAPP_ACCESS_TOKEN, config.WHATSAPP_PHONE_NUMBER_ID, config.WHATSAPP_API_VERSION]

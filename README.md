@@ -11,7 +11,7 @@ The app is deliberately conservative around records: missing prices, unresolved 
 - Strict Zod intent validation; mock interpreter for the demo and configurable OpenAI-compatible structured-output interpretation for live use.
 - Speech, text-to-speech and WhatsApp provider interfaces with local mock implementations and OpenAI-compatible / Meta Cloud API adapters.
 - A persistent PostgreSQL work queue with deduplication, `SKIP LOCKED` claims and exponential retries. Redis is not required.
-- Token-protected administrative API and a React + TypeScript + Tailwind CSS dashboard with business settings, integration health, privacy controls, microphone transcription when a real STT provider is configured, and demo-only message simulation.
+- Token-protected administrative API and a Next.js (App Router) + TypeScript + Tailwind CSS dashboard with business settings, integration health, privacy controls, microphone transcription when a real STT provider is configured, and demo-only message simulation.
 - PGlite integration tests that execute the PostgreSQL migration and business flows without an external database.
 
 ## Quick start (local demo)
@@ -29,9 +29,9 @@ Requirements: Node.js 22.12 or newer, npm, and PostgreSQL 16 or a compatible Pos
    npm run dev
    ```
 
-4. `npm run dev` starts the API and the Vite dashboard together. Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and enter the owner or optional viewer token. If your `.env` sets `PORT=8081`, the API listens there and Vite proxies dashboard requests to it.
+4. `npm run dev` starts the Next.js app (dashboard and API). Open [http://localhost:3000](http://localhost:3000) and enter the owner or optional viewer token.
 
-For a production-style local run, first build the dashboard with `npm run build`, then run `npm start`. The backend serves the compiled dashboard from `dist/client` on `PORT` (8080 by default).
+For a production-style local run, run `npm run build`, then `npm start` (set `PORT` to change the port).
 
 The demo seed is blocked in production and creates sample records only when `APP_MODE=demo`. Mock audio uses a `DEMO:` payload rather than real audio bytes, so it exercises queue/intent/business/reply flow but does not measure speech recognition quality. Use the transcript examples in `docs/DEMO_TRANSCRIPTS.md`.
 
@@ -97,3 +97,7 @@ This repository includes mock providers so the local product can be exercised wi
 - [Multilingual demo transcripts](docs/DEMO_TRANSCRIPTS.md)
 - [Regional language voice test phrases](docs/MULTILINGUAL_TRANSCRIPTS.md)
 - [Assignment 03 no-credential demo guide](docs/ASSIGNMENT_03_DEMO_GUIDE.md)
+
+## Hosting on Vercel
+
+Set `DATABASE_URL` (a hosted PostgreSQL, migrated with `npm run migrate` and, for a demo, `npm run seed`), `ADMIN_API_TOKEN` (24+ characters), `ADMIN_BUSINESS_ID`, `APP_MODE=demo` and `ALLOW_PUBLIC_DEMO=true`. Without `ALLOW_PUBLIC_DEMO`, production refuses demo mode. Queued messages are processed after each webhook or simulator request.

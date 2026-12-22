@@ -1,15 +1,31 @@
-// Small, dependency-free security helpers used by the HTTP server.
+// Security helpers shared by next.config, the proxy and the Route Handlers.
 
-export const securityHeaders: Record<string, string> = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
-  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'no-referrer',
-  'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()'
-};
+/** Static headers, sent on every response by next.config. */
+export const securityHeaders = [
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' }
+];
 
-/** Fixed-window counter. State is per process, so it is not shared between instances. */
+/** Nonce-based policy: only scripts carrying this request's nonce may run. */
+export function contentSecurityPolicy(nonce: string, dev = false): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
+    `style-src 'self'${dev ? " 'unsafe-inline'" : ''}`,
+    "img-src 'self' data:",
+    "media-src 'self' blob:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'"
+  ].join('; ');
+}
+
+/** Fixed-window counter. State is per server instance. */
 export function createRateLimiter(max: number, windowMs: number, maxKeys = 10_000) {
   const hits = new Map<string, { count: number; until: number }>();
   function current(key: string, now: number) {
@@ -22,22 +38,21 @@ export function createRateLimiter(max: number, windowMs: number, maxKeys = 10_00
       const entry = current(key, now);
       return entry && entry.count >= max ? Math.ceil((entry.until - now) / 1000) : 0;
     },
-    /** Records one event for the key. */
     record(key: string, now = Date.now()): void {
       const entry = current(key, now);
       if (entry) { entry.count += 1; return; }
-      if (hits.size >= maxKeys) hits.clear(); // keep memory bounded under a flood of keys
+      if (hits.size >= maxKeys) hits.clear();
       hits.set(key, { count: 1, until: now + windowMs });
     }
   };
 }
 
-/** decodeURIComponent throws URIError on input such as "%E0"; that is a client error, not a 500. */
-export function decodePathSegment(value: string): string {
-  try { return decodeURIComponent(value); }
-  catch { throw Object.assign(new Error('Invalid path.'), { status: 400 }); }
+/** True when a URL path can be percent-decoded; "%E0" cannot. */
+export function isDecodablePath(path: string): boolean {
+  try { decodeURIComponent(path); return true; }
+  catch { return false; }
 }
 
-export function isJsonContentType(header: string | undefined): boolean {
+export function isJsonContentType(header: string | null | undefined): boolean {
   return (header ?? '').split(';')[0]!.trim().toLowerCase() === 'application/json';
 }

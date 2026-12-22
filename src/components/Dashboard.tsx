@@ -1,5 +1,6 @@
+'use client';
+
 import React, { useEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
 import {
   Activity, ArrowDownRight, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeCheck,
   Boxes, BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, Check, ChevronDown, CircleAlert,
@@ -8,7 +9,6 @@ import {
   Mic, Plus, RefreshCw, Settings2, ShieldCheck, Sparkles, Square, Sun, Volume2,
   Truck, UsersRound, Wallet, X
 } from 'lucide-react';
-import './styles.css';
 
 type View = 'overview' | 'inventory' | 'transactions' | 'audit' | 'customers' | 'suppliers' | 'conversations' | 'reports';
 type Product = { id: string; name: string; unit: string; sell_price: string | null; cost_price: string | null; minimum_stock: string; stock: string; aliases: string[] };
@@ -141,7 +141,7 @@ function LoginScreen({ onLogin, initialError }: { onLogin: (token: string) => Pr
   </main>;
 }
 
-function App() {
+export default function Dashboard() {
   const [token, setToken] = useState(() => sessionStorage.getItem(tokenKey) || '');
   const [view, setView] = useState<View>('overview');
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -762,4 +762,3 @@ function ReportCard({ label, value, Icon, tone, prominent = false }: { label: st
   return <article className={'report-card' + (prominent ? ' report-prominent' : '')}><span className={'report-icon ' + tone}><Icon size={17} /></span><span className="report-label">{label}</span><strong>{money(value)}</strong></article>;
 }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

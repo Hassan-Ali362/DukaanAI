@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createRateLimiter,decodePathSegment,isJsonContentType,securityHeaders } from '../src/security.ts';
+import { createRateLimiter,isDecodablePath,isJsonContentType,contentSecurityPolicy } from '../src/security.ts';
 
 test('rate limiter blocks after the allowance and recovers after the window',()=>{
   const limiter=createRateLimiter(3,1000);
@@ -11,9 +10,9 @@ test('rate limiter blocks after the allowance and recovers after the window',()=
   assert.equal(limiter.blockedFor('a',1001),0);
 });
 
-test('malformed path segments are a 400, not a server error',()=>{
-  assert.equal(decodePathSegment('a%20b'),'a b');
-  assert.throws(()=>decodePathSegment('%E0'),(error:any)=>error.status===400);
+test('malformed path encoding is detected',()=>{
+  assert.equal(isDecodablePath('/api/products/a%20b'),true);
+  assert.equal(isDecodablePath('/api/products/%E0'),false);
 });
 
 test('only JSON content types are accepted',()=>{
@@ -23,8 +22,10 @@ test('only JSON content types are accepted',()=>{
   assert.equal(isJsonContentType(undefined),false);
 });
 
-test('static hosting headers match the server headers',async()=>{
-  const vercel=JSON.parse(await readFile('vercel.json','utf8'));
-  const hosted=Object.fromEntries(vercel.headers[0].headers.map((h:{key:string;value:string})=>[h.key,h.value]));
-  assert.deepEqual(hosted,securityHeaders);
+test('the CSP carries the request nonce and blocks plugins and framing',()=>{
+  const csp=contentSecurityPolicy('abc');
+  assert.match(csp,/script-src 'self' 'nonce-abc' 'strict-dynamic'/);
+  assert.match(csp,/object-src 'none'/);
+  assert.match(csp,/frame-ancestors 'none'/);
+  assert.doesNotMatch(csp,/unsafe-/);
 });

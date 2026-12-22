@@ -6,3 +6,5 @@ dist
 .git
 coverage
 *.log
+
+.next
